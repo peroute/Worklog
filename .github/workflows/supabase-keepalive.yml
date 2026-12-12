@@ -1,0 +1,33 @@
+# Keeps the free-plan Supabase project awake: it pauses after ~7 days with too
+# few database queries.
+#
+# Required repo secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_PROJECT_REF  already set for supabase-migrations.yml
+#   SUPABASE_ANON_KEY     same value as VITE_SUPABASE_ANON_KEY in production
+
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 9 */3 * *" # every 3 days, 09:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Ping Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Lists storage buckets because `anon` has no access to our tables. This
+      # still runs a real query; RLS makes the result an empty list.
+      - name: Query the database
+        env:
+          SUPABASE_URL: https://${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 30 --retry 3 --retry-all-errors \
+            "$SUPABASE_URL/storage/v1/bucket" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY"
